@@ -1113,6 +1113,7 @@ async function cargar() {
   for (const k in cacheMin) delete cacheMin[k];
   const av = $('#aviso'); av.hidden = !j.aviso; av.textContent = j.aviso || '';
   if (j.fuente !== S.fuente) { S.fuente = j.fuente; marcarFuente(); }
+  if (S.fuente === 'demo' && D.times.length && D.times[0].slice(0, 10) !== S.inicio) { S.inicio = D.times[0].slice(0, 10); $('#dia').value = S.inicio; }
   if (S.fuente === 'vivo') { const ahora = new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 13); S.h = Math.max(0, D.times.findIndex(t => t.slice(0, 13) === ahora)); }
   S.h = clamp(S.h, 0, D.n - 1);
   $('#loading').hidden = true;
