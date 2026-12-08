@@ -1,0 +1,7 @@
+Modelos de Wayra (~160 MB). Se guardan con Git LFS.
+
+  extras.npz      demo_pred.npz
+  preprocB3.pt    unetB3_seed0.pt
+  preprocW.pt     unetW_seed0.pt
+
+Si clonas el repositorio, ejecuta antes:  git lfs install

@@ -367,3 +367,102 @@ body.chat-on [data-explica]:hover { outline: 2px dashed rgba(196,85,45,.55); out
   .doc .dos { grid-template-columns: 1fr 1fr !important; }
   .doc .kp b { font-size: 18px; }
 }
+
+/* ───────── Inicio ───────── */
+.inicio { padding: 18px 32px 8px; display: flex; flex-direction: column; gap: 20px; }
+.ini-hero { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
+.ini-lugar { padding: 26px 28px; display: flex; flex-direction: column; gap: 16px; }
+.ini-lugar h2 { font-size: clamp(26px, 3vw, 36px); line-height: 1.1; }
+.ini-lugar h2 em { font-style: italic; font-weight: 500; color: var(--terracota); }
+.ini-fila { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.ini-fila .select { width: auto; min-width: 230px; flex: 1; font-size: 16px; padding: 12px 14px; }
+.btn-geo { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line2); background: var(--card); border-radius: 12px; padding: 11px 15px; font-weight: 500; }
+.btn-geo svg { width: 18px; height: 18px; color: var(--glaciar); }
+.geo-msg { font-size: 13px; color: var(--muted); min-height: 18px; margin: -6px 0 0; }
+.dias-ini { display: flex; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 4px; gap: 4px; }
+.dias-ini button { flex: 1; border: 0; background: transparent; border-radius: 10px; padding: 11px 8px; font-weight: 600; color: var(--muted); font-size: 15px; }
+.dias-ini button small { display: block; font-weight: 400; font-size: 12px; }
+.dias-ini button.on { background: var(--ink); color: var(--card); }
+.ahora { padding: 22px 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.ahora .t { font-family: var(--serif); font-size: 56px; line-height: 1; font-weight: 650; }
+.ahora .t small { font-size: 22px; color: var(--muted); font-weight: 500; }
+.ahora .mm { display: flex; gap: 16px; color: var(--muted); font-size: 14px; flex-wrap: wrap; }
+.ahora .mm b { color: var(--ink); }
+.ini-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.resp { padding: 24px; display: flex; flex-direction: column; gap: 14px; position: relative; overflow: hidden; }
+.resp::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--sem, var(--line2)); }
+.resp .q { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--muted); font-size: 15px; }
+.resp .q svg { width: 22px; height: 22px; color: var(--terracota); }
+.resp .ans { display: flex; gap: 14px; align-items: center; }
+.resp .luz { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; color: #fff; flex: none; background: var(--sem); box-shadow: 0 0 0 6px color-mix(in srgb, var(--sem) 18%, transparent); }
+.resp .luz svg { width: 28px; height: 28px; }
+.resp h3 { font-size: 27px; line-height: 1.1; }
+.resp .det { font-size: 16px; color: var(--ink); margin: 0; }
+.resp .sub { font-size: 14px; color: var(--muted); margin: 0; }
+.resp .barra { display: grid; grid-template-columns: repeat(13, 1fr); gap: 3px; }
+.resp .barra i { height: 22px; border-radius: 4px; display: grid; place-items: center; color: #fff; }
+.resp .barra i svg { width: 12px; height: 12px; }
+.resp .eje { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: -8px; }
+.resp .acc { display: flex; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+.resp .acc button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line2); background: var(--card); border-radius: 999px; padding: 9px 15px; font-weight: 500; font-size: 14px; }
+.resp .acc button svg { width: 17px; height: 17px; }
+.resp .acc button.ir { background: var(--ink); border-color: var(--ink); color: var(--card); }
+.resp .acc button.hablando { background: var(--glaciar); border-color: var(--glaciar); color: #fff; }
+.resp .select { padding: 9px 12px; font-size: 14px; }
+.ini-mas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.ini-mas button { text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 16px; padding: 18px 20px; display: flex; align-items: center; gap: 14px; box-shadow: var(--shadow); }
+.ini-mas button:hover { border-color: var(--muted); }
+.ini-mas svg { width: 26px; height: 26px; color: var(--terracota); flex: none; }
+.ini-mas b { display: block; font-family: var(--serif); font-size: 17px; }
+.ini-mas small { color: var(--muted); font-size: 13px; }
+.ini-nota { font-size: 12.5px; color: var(--muted); text-align: center; margin: 0; }
+
+/* Días en la barra de tiempo */
+.timebar { flex-wrap: wrap; }
+.dias { flex: none; }
+.dias button { white-space: nowrap; }
+
+/* Escuchar en el chat */
+.oir { display: inline-flex; align-items: center; gap: 5px; margin-top: 8px; border: 1px solid var(--line2); background: var(--card); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--ink); }
+.oir svg { width: 14px; height: 14px; }
+.oir.hablando { background: var(--glaciar); color: #fff; border-color: var(--glaciar); }
+
+/* ───────── Celular ───────── */
+@media (max-width: 1100px) {
+  .ini-hero, .ini-cards, .ini-mas { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  body { font-size: 15px; }
+  .top { padding: 12px 14px 10px; gap: 10px; }
+  .logo { width: 36px; height: 36px; }
+  .brand h1 { font-size: 24px; }
+  .tag { display: none; }
+  .source { width: 100%; justify-content: space-between; gap: 8px; }
+  .source .ghost { padding: 6px 10px; font-size: 12.5px; }
+  .tabs { padding: 10px 14px 0; gap: 2px; }
+  .tabs button { padding: 8px 12px; font-size: 14px; }
+  .inicio, .layout, .como, .informe { padding-left: 12px; padding-right: 12px; }
+  .layout { gap: 14px; }
+  .side { order: -1; }
+  .view { height: 52vh; min-height: 320px; }
+  .stage-head { padding: 14px 14px 10px; }
+  .stage-head h2 { font-size: 18px; }
+  .chips button { padding: 5px 10px; font-size: 12.5px; }
+  .legend { min-width: 0; max-width: calc(100% - 80px); left: 10px; bottom: 10px; padding: 7px 9px 5px; }
+  .legend .cats { gap: 6px; }
+  .timebar { padding: 12px 14px 14px; gap: 10px; }
+  .dias { width: 100%; } .dias button { flex: 1; }
+  .when { min-width: 0; }
+  .ini-lugar, .ahora, .resp { padding: 18px; }
+  .resp h3 { font-size: 23px; }
+  .ahora .t { font-size: 46px; }
+  .kpi4 { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi b { font-size: 22px; }
+  .fab { right: 14px; bottom: 14px; padding: 12px 16px; }
+  .fab span { display: none; }
+  .chat { right: 0; bottom: 0; width: 100%; max-width: 100%; height: 100%; border-radius: 0; }
+  .doc { padding: 22px 16px; }
+  .compare { padding: 10px 10px 90px; gap: 8px; }
+  .cmp-info { display: none; }
+  .tour-card { left: 12px !important; right: 12px; width: auto; }
+}

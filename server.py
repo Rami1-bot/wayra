@@ -60,11 +60,12 @@ def pronostico(fuente: str = 'demo', inicio: str = '2024-07-21'):
             if _vivo['data'] is None or time.time() - _vivo['t'] > 3 * 3600:
                 try:
                     X, t = M.gfs_open_meteo(3)
-                    now = pd.Timestamp.utcnow().tz_localize(None) - pd.Timedelta(hours=5)
+                    now = pd.Timestamp.now('UTC').tz_localize(None) - pd.Timedelta(hours=5)
                     idx = np.where(t >= (now.normalize() + pd.Timedelta(hours=5)).strftime('%Y%m%d%H'))[0][:72]
                     P = M.suavizar_arranque(M.downscale(X, t, idx), t[idx])
                     _vivo.update(t=time.time(), data=empaquetar(P, t[idx], X[idx], 'vivo'))
                 except Exception as e:
+                    print('[Wayra] Falló el modo En vivo:', repr(e), flush=True)
                     P, t, X = demo_ventana('2024-07-21')
                     return empaquetar(P, t, X, 'demo', f'No se pudo descargar el pronóstico en vivo ({type(e).__name__}). Mostrando la demo de julio 2024.')
             return _vivo['data']

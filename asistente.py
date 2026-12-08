@@ -59,7 +59,7 @@ Reglas que no se pueden cambiar:
 
 Cómo funciona Wayra:
 - Toma el pronóstico global GFS (cajas de 25 km) y lo afina con dos redes neuronales U-Net entrenadas con simulaciones WRF de 3 km. Resultado: 2 450 celdas de 3 km, 72 horas.
-- Índice de incendio de Fosberg: combina temperatura, humedad y viento. Menos de 12 bajo, 12-22 moderado, 22-32 alto, más de 32 extremo. Se recomienda quemar solo con índice menor a 12, viento menor a 11 km/h y humedad de al menos 35 %, entre 6:00 y 18:00.
+- Índice de incendio de Fosberg: combina temperatura, humedad y viento. Menos de 12 bajo, 12-22 medio, 22-32 alto, más de 32 muy alto. Se recomienda quemar solo con índice menor a 12, viento menor a 11 km/h y humedad de al menos 35 %, entre 6:00 y 18:00.
 - Heladas: mínima entre 18:00 y 08:00, corregida por la altura del pueblo (−6,5 °C por cada 1 000 m). Bajo 0 °C helada, bajo −3 °C helada fuerte, 0 a 3 °C noche fría. Sobre 4 800 m se muestran nevados.
 - Montaña: temperatura ajustada a la altura de cada punto y sensación térmica por viento. Peligroso: viento > 40 km/h o sensación < −25 °C. Exigente: viento > 25 km/h o sensación < −12 °C.
 - Los colores del mapa siguen la leyenda de abajo a la izquierda. La línea vertical oscura de los gráficos marca la hora elegida; las franjas grises son la noche."""
@@ -67,7 +67,7 @@ Cómo funciona Wayra:
 
 ELEMENTOS = {
     'mapa3d': 'Maqueta 3D del relieve de Áncash. Los colores muestran la capa elegida según la leyenda. Las zonas blancas son nevados sobre 4 800 m. Se puede girar con el mouse y, al pasar por encima, muestra los datos de cada punto.',
-    'leyenda': 'La leyenda traduce los colores del mapa en valores. A la izquierda los valores bajos y a la derecha los altos. En incendio: verde bajo, amarillo moderado, naranja alto y rojo extremo.',
+    'leyenda': 'La leyenda traduce los colores del mapa en valores. A la izquierda los valores bajos y a la derecha los altos. En incendio: verde bajo, amarillo medio, naranja alto y rojo muy alto.',
     'tiempo': 'La barra de tiempo elige la hora que muestra todo el sistema, dentro de los próximos 3 días. El botón de reproducir avanza hora por hora para ver cómo cambia el día.',
     'veredicto': 'Tarjeta que resume si es seguro quemar en el pueblo elegido. Se puede quemar cuando el índice de incendio es menor a 12, el viento menor a 11 km/h y la humedad de al menos 35 %, entre las 6:00 y las 18:00. Debajo están el índice, el viento y la humedad de la hora elegida.',
     'tira': 'Cuadrícula de las horas de día (6:00 a 18:00) de los 3 días. Cada cuadro es una hora y su color es el nivel de peligro de incendio. Un visto indica que esa hora cumple las condiciones para quemar con cuidado.',
@@ -77,7 +77,7 @@ ELEMENTOS = {
     'barras-helada': 'Barras con la parte del territorio habitado que baja de 0 °C cada noche. El azul oscuro es helada fuerte (bajo −3 °C).',
     'matriz': 'Tabla con la mínima esperada de cada pueblo en cada noche. Las celdas azules son noches con helada.',
     'perfil': 'Perfil de la ruta: la forma de la subida, desde el inicio hasta el punto más alto. Cada círculo es un punto de la ruta y su número es la sensación térmica (el frío que se siente con el viento).',
-    'ventana': 'Mejor hora para hacer cumbre: busca, entre las 2:00 y las 10:00 de cada día, la hora con menos frío y menos viento en el punto más alto.',
+    'ventana': 'Mejor hora para la ruta: busca, dentro del horario habitual de la ruta (de madrugada para la cumbre del Huascarán, de día para las caminatas), la hora con menos frío y menos viento en el punto más alto.',
     'rutas': 'Estado de todas las rutas en su punto más alto: buenas condiciones, exigente (viento sobre 25 km/h o sensación bajo −12 °C) o peligroso (viento sobre 40 km/h o sensación bajo −25 °C).',
     'comparacion': 'Dos mapas del mismo momento: a la izquierda el modelo global GFS en cajas de 25 km; a la derecha Wayra en celdas de 3 km. Mismos colores en ambos.',
     'corte': 'Corte de oeste a este, de la costa a la Cordillera Blanca. La línea roja es Wayra, la punteada es el GFS y el fondo marrón es el relieve. Muestra cómo Wayra sigue la forma del terreno.',
@@ -115,8 +115,8 @@ def _n(v, d=0):
 
 # ───────── Motor de reglas (cuando ninguna IA responde) ─────────
 GLOSARIO = [
-    (r'[ií]ndice de incendio|fosberg|[ií]ndice', 'el índice de incendio',
-     'El índice de incendio (método de Fosberg) junta temperatura, humedad y viento en un solo número. Mientras más alto, más rápido se propaga el fuego. Menos de 12 es bajo, de 12 a 22 moderado, de 22 a 32 alto y más de 32 extremo.'),
+    (r'[ií]ndice de incendio|peligro de incendio|fosberg|[ií]ndice', 'el índice de incendio',
+     'El índice de incendio (método de Fosberg) junta temperatura, humedad y viento en un solo número. Mientras más alto, más rápido se propaga el fuego. En Wayra se muestra como peligro: menos de 12 es bajo, de 12 a 22 medio, de 22 a 32 alto y más de 32 muy alto.'),
     (r'helada fuerte', 'helada fuerte', 'Una helada fuerte es cuando la temperatura baja de −3 °C. Puede quemar cultivos, congelar tuberías y afectar a los animales tiernos.'),
     (r'helada', 'la helada', 'Hay helada cuando la temperatura del aire baja de 0 °C. Suele pasar poco antes del amanecer, en noches despejadas y en las zonas más altas.'),
     (r'noche fr[ií]a', 'noche fría', 'Wayra llama noche fría a una mínima entre 0 y 3 °C: no hiela en el pueblo, pero puede helar en las partes altas cercanas.'),
@@ -127,6 +127,7 @@ GLOSARIO = [
     (r'u-?net|red(es)? neuronal', 'la red U-Net', 'Una U-Net es un tipo de red neuronal que funciona como una lupa: primero mira el panorama general y luego baja al detalle. Wayra usa dos para dibujar el tiempo en cada celda de 3 km.'),
     (r'resoluci[oó]n|3 ?km|celda', 'la resolución de 3 km', 'Resolución de 3 km quiere decir que Wayra divide Áncash en 2 450 cuadritos de 3 × 3 km y da un pronóstico para cada uno, hora por hora.'),
     (r'nevad|blanco', 'las zonas blancas', 'Las zonas blancas del mapa son nevados sobre 4 800 m. Allí no hay vegetación que quemar ni pueblos, por eso no se pintan.'),
+    (r'azul|rojo|verde|amarillo|colores?', 'los colores', 'Los colores del mapa siguen la leyenda de abajo a la izquierda. En incendio, verde es peligro bajo, amarillo medio, naranja alto y rojo muy alto. En heladas, el azul marca dónde la temperatura baja de 0 °C; el blanco son nevados sobre 4 800 m.'),
     (r'cortafuego', 'el cortafuego', 'Un cortafuego es una franja de tierra limpia, sin pasto ni ramas, alrededor de la quema. Impide que el fuego se escape.'),
     (r'ventana', 'la ventana', 'Una ventana es un rango de horas seguidas en que se cumplen las condiciones: para quemar, índice bajo, poco viento y buena humedad; para la cumbre, menos frío y menos viento.'),
 ]
@@ -206,7 +207,7 @@ def _r_altura(q, c):
 
 def _r_cumbre(q, c):
     if c.get('mejor_ventana') is None: return None
-    return (f'Para {c.get("ruta", "esta ruta")}, la mejor hora para estar en {c.get("punto_alto", "la cumbre")} es {c["mejor_ventana"]}: es la hora con menos frío y menos viento entre las 2:00 y las 10:00. '
+    return (f'Para {c.get("ruta", "esta ruta")}, la mejor hora para estar en {c.get("punto_alto", "la cumbre")} es {c["mejor_ventana"]}: es la hora con menos frío y menos viento dentro del horario habitual de la ruta. '
             'Consulta siempre a tu guía y a la Casa de Guías antes de salir.')
 
 
@@ -254,6 +255,13 @@ def _r_resumen(q, c):
     if s == 'satelite':
         return (f'Esta vista pone el pronóstico de Wayra sobre una imagen satelital real. En {lugar}, a las {hora}: {_n(c.get("temperatura"), 1)} °C, '
                 f'humedad {_n(c.get("humedad"))} % y viento {_n(c.get("viento_kmh"))} km/h.')
+    if s == 'inicio':
+        partes = [f'En {lugar}: {c.get("veredicto", "")}. {c.get("detalle", "")}']
+        if c.get('minima') is not None:
+            partes.append(f'Esa noche la mínima será {_n(c.get("minima"), 1)} °C hacia las {c.get("hora_minima", "")} ({c.get("nivel", "")}).')
+        if c.get('estado') is not None:
+            partes.append(f'En {c.get("ruta", "la ruta")}, la condición en la cumbre es "{c["estado"]}" y la mejor hora es {c.get("mejor_ventana", "")}.')
+        return ' '.join(partes)
     if s == 'informe':
         return (f'El informe resume las próximas 72 horas en {lugar}: empieza con un resumen y cifras clave, sigue con gráficos de temperatura, humedad, viento e incendio, '
                 'tablas por día y por noche, dos mapas, recomendaciones y el método. Las franjas grises de los gráficos son la noche.')
@@ -265,15 +273,15 @@ REGLAS = [
     ('ayuda', r'qu[eé] puedes|qu[eé] sabes|ayuda|c[oó]mo te uso', _r_ayuda),
     ('emergencia', r'emergencia|bomberos|auxilio|se est[aá] quemando|incendio grande|n[uú]mero', _r_emergencia),
     ('elemento tocado', r'le[oe]|explic|muestra|esta (tabla|gr[aá]fic|barra|tira|tarjeta|vista)|este (gr[aá]fic|mapa|corte|perfil)', _r_elemento),
+    ('glosario', r'qu[eé] (es|son|significa)|define|significado|qu[eé] quiere decir', _r_glosario),
     ('ventana de quema', r'(quem).*(ma[ñn]ana|cu[aá]ndo|otro d[ií]a|pr[oó]xim|semana)|cu[aá]ndo.*quem', _r_quemar_cuando),
     ('veredicto de quema', r'quem', _r_quemar),
     ('dónde hiela', r'(d[oó]nde|qu[eé] pueblo|cu[aá]l).*(hiel|fr[ií]o|helad)|m[aá]s fr[ií]o', _r_helada_donde),
     ('proteger de heladas', r'(hago|proteg|cuid|consejo|prepar).*(helad|fr[ií]o|hiel)|(helad|hiel).*(hago|proteg|cuid)', _r_helada_proteger),
     ('efecto de la altura', r'altura|alto|altitud|por qu[eé] hiela m[aá]s', _r_altura),
-    ('hora de la helada', r'(cu[aá]ndo|hora|qu[eé] tan fr[ií]o).*(hiel|helad|fr[ií]o|m[ií]nima)|m[ií]nima', _r_helada_cuando),
+    ('hora de la helada', r'(cu[aá]ndo|hora|qu[eé] tan fr[ií]o).*(hiel|helad|fr[ií]o|m[ií]nima)|m[ií]nima|va a helar|helar[aá]|(hay|habr[aá]|caer[aá]) helada', _r_helada_cuando),
     ('mejor hora de cumbre', r'cumbre|mejor hora|cu[aá]ndo (subo|subir|salir)|ventana', _r_cumbre),
     ('estado de la ruta', r'ruta|peligro|segur|estado|subir', _r_ruta_estado),
-    ('glosario', r'qu[eé] (es|son|significa)|define|significado|qu[eé] quiere decir', _r_glosario),
     ('IA vs GFS', r'gfs|diferen|compar|modelo global|por qu[eé].*(distint|diferent)', _r_compara),
     ('cómo funciona', r'c[oó]mo funciona|inteligencia|entren|de d[oó]nde salen|c[oó]mo calcul', _r_como_funciona),
     ('valor actual', r'cu[aá]nto|qu[eé] (temperatura|viento|humedad)|hace (fr[ií]o|calor)|grados', _r_valor),

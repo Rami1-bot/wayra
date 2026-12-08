@@ -1,8 +1,0 @@
-Aquí van los modelos (no se suben a GitHub porque pesan ~160 MB):
-
-  extras.npz
-  demo_pred.npz
-  preprocB3.pt   unetB3_seed0.pt
-  preprocW.pt    unetW_seed0.pt
-
-Cópialos desde la carpeta modelos/ de wayra_web.zip (la versión con servidor).

@@ -176,22 +176,36 @@ def gfs_interp(X):
 
 # ----------------------------------------------------------------- datos de entrada
 def gfs_open_meteo(dias=3):
-    """Pronóstico GFS real (Open-Meteo) para los 221 puntos de la grilla 17×13."""
+    """Pronóstico GFS real (Open-Meteo) para los 221 puntos de la grilla 17×13.
+    elevation=nan y cell_selection=nearest: valores crudos de la celda GFS más cercana, sin el ajuste
+    por altura de Open-Meteo, igual que el GFS con el que se entrenaron los modelos."""
     import requests
     LA, LO = np.meshgrid(GLAT, GLON, indexing='ij')
+    n = LA.size
     r = requests.get('https://api.open-meteo.com/v1/gfs', timeout=60, params=dict(
         latitude=','.join(f'{v:.2f}' for v in LA.ravel()), longitude=','.join(f'{v:.2f}' for v in LO.ravel()),
+        elevation=','.join(['nan'] * n), cell_selection='nearest',
         hourly='relative_humidity_2m,temperature_2m,wind_speed_10m,wind_direction_10m',
-        wind_speed_unit='ms', timezone='GMT', past_days=1, forecast_days=dias + 1))
-    r.raise_for_status(); js = r.json(); js = js if isinstance(js, list) else [js]
+        wind_speed_unit='ms', temperature_unit='celsius', timezone='GMT', past_days=1, forecast_days=dias + 1))
+    if r.status_code != 200:
+        raise RuntimeError(f'Open-Meteo respondió {r.status_code}: {r.text[:200]}')
+    js = r.json(); js = js if isinstance(js, list) else [js]
+    if len(js) != n:
+        raise RuntimeError(f'Open-Meteo devolvió {len(js)} puntos en vez de {n}')
     times = pd.to_datetime(js[0]['hourly']['time']).strftime('%Y%m%d%H').values
-    X = np.zeros((len(times), 17, 13, 4), np.float32)
-    for n, p in enumerate(js):
-        i, j = divmod(n, 13); hh = p['hourly']
-        ws, wd = np.array(hh['wind_speed_10m'], float), np.radians(np.array(hh['wind_direction_10m'], float))
-        X[:, i, j] = np.stack([hh['relative_humidity_2m'], np.array(hh['temperature_2m'], float) + 273.15,
-                               -ws * np.sin(wd), -ws * np.cos(wd)], -1)
-    ok = np.isfinite(X).all((1, 2, 3)); return X[ok], times[ok]
+    f = lambda v: np.array([np.nan if x is None else x for x in v], np.float64)
+    X = np.full((len(times), 17, 13, 4), np.nan, np.float32)
+    for k, p in enumerate(js):
+        i, j = divmod(k, 13); hh = p['hourly']
+        ws, wd = f(hh['wind_speed_10m']), np.radians(f(hh['wind_direction_10m']))
+        X[:, i, j, 0] = f(hh['relative_humidity_2m'])
+        X[:, i, j, 1] = f(hh['temperature_2m']) + 273.15
+        X[:, i, j, 2] = -ws * np.sin(wd)
+        X[:, i, j, 3] = -ws * np.cos(wd)
+    ok = np.isfinite(X).all((1, 2, 3))
+    if ok.sum() < 24:
+        raise RuntimeError('Open-Meteo devolvió muy pocas horas completas')
+    return X[ok], times[ok]
 
 def gfs_demo():
     """Datos reales de julio–agosto 2024 (test de la competencia), para la demo sin internet."""

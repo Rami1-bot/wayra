@@ -15,11 +15,12 @@ const RUTAS = [
   { n: 'Trek Santa Cruz', pts: [['Cashapampa', -8.961, -77.811, 2900], ['Llamacorral', -8.930, -77.730, 3800], ['Taullipampa', -8.905, -77.640, 4250], ['Punta Unión', -8.900, -77.622, 4750]] },
   { n: 'Laguna Churup', pts: [['Pitec', -9.500, -77.450, 3850], ['Laguna Churup', -9.484, -77.424, 4450]] },
   { n: 'Nevado Pastoruri', pts: [['Centro de visitantes', -9.900, -77.190, 4600], ['Glaciar', -9.917, -77.183, 5000]] },
-].map(r => ({ n: r.n, pts: r.pts.map(([n, lat, lon, z]) => ({ n, lat, lon, z })) }));
+].map(r => ({ n: r.n, v: r.n.startsWith('Huascarán') ? [2, 10] : [6, 15], pts: r.pts.map(([n, lat, lon, z]) => ({ n, lat, lon, z })) }));
+const enVentana = (r, h) => h >= r.v[0] && h <= r.v[1];
 
 const CAT = [
-  { n: 'Bajo', max: 12, c: '#6F9A5E' }, { n: 'Moderado', max: 22, c: '#D9A441' },
-  { n: 'Alto', max: 32, c: '#E07B39' }, { n: 'Extremo', max: 1e9, c: '#B23A22' },
+  { n: 'Bajo', max: 12, c: '#6F9A5E' }, { n: 'Medio', max: 22, c: '#D9A441' },
+  { n: 'Alto', max: 32, c: '#E07B39' }, { n: 'Muy alto', max: 1e9, c: '#B23A22' },
 ];
 const catOf = f => CAT.find(c => f < c.max);
 const NIVEL = [
@@ -29,7 +30,7 @@ const NIVEL = [
 const nivelOf = t => NIVEL.find(l => t < l.max);
 
 const CAPAS = {
-  fuego: { t: 'Índice de incendio (Fosberg)', u: '', stops: [[0, '#6F9A5E'], [8, '#9DBA77'], [12, '#E3C068'], [22, '#E39548'], [32, '#C4552D'], [50, '#7E2A1C']], cats: true, nieve: true },
+  fuego: { t: 'Peligro de incendio', u: '', stops: [[0, '#6F9A5E'], [8, '#9DBA77'], [12, '#E3C068'], [22, '#E39548'], [32, '#C4552D'], [50, '#7E2A1C']], cats: true, nieve: true },
   helada: { t: 'Temperatura mínima de la noche', u: '°C', stops: [[-8, '#24496B'], [-3, '#3F7EA6'], [0, '#8DB8D3'], [3, '#D4E4EC'], [6, '#EEE7D6'], [12, '#EBCF9A'], [18, '#E2A160']], nieve: true },
   temp: { t: 'Temperatura', u: '°C', stops: [[-12, '#2F5E86'], [-4, '#5D93BC'], [2, '#A9C9DC'], [8, '#EDE6D2'], [14, '#EFCB8B'], [20, '#E39548'], [28, '#C4552D']] },
   hum: { t: 'Humedad relativa', u: '%', stops: [[5, '#C9893A'], [25, '#E3C068'], [50, '#EFE9D8'], [75, '#9CC3B4'], [100, '#3F7EA6']] },
@@ -44,7 +45,9 @@ const SECCION = {
 };
 
 /* ───────── Estado ───────── */
-const S = { sec: 'quemas', capa: 'fuego', h: 14, pueblo: 0, ruta: 0, fuente: 'demo', inicio: '2024-07-21', play: null };
+const S = { sec: 'inicio', capa: 'fuego', h: 14, pueblo: 0, ruta: 1, dia: 0, fuente: 'demo', inicio: '2024-07-21', play: null };
+try { const g = JSON.parse(localStorage.getItem('wayraPref') || '{}'); if (g.pueblo >= 0) S.pueblo = g.pueblo; if (g.ruta >= 0) S.ruta = g.ruta; } catch {}
+const guardarPref = () => { try { localStorage.setItem('wayraPref', JSON.stringify({ pueblo: S.pueblo, ruta: S.ruta })); } catch {} };
 let META, D;
 const $ = s => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -135,7 +138,7 @@ let R3 = null;
 function initThree() {
   const host = $('#three');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); host.appendChild(renderer.domElement);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 700 ? 1.5 : 2)); host.appendChild(renderer.domElement);
   const scene = new THREE.Scene(); scene.fog = new THREE.Fog('#F3ECDF', 38, 75);
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -195,6 +198,8 @@ function initThree() {
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   });
   ro.observe(host);
+  R3.vis = true;
+  new IntersectionObserver(es => { R3.vis = es[0].isIntersecting; }).observe(host);
 
   // Lectura al pasar el mouse
   let pend = null;
@@ -207,6 +212,7 @@ function initThree() {
       const a = R3.anim; a.t = Math.min(1, a.t + 0.035); const k = 1 - (1 - a.t) ** 3;
       camera.position.lerpVectors(a.c0, a.c1, k); controls.target.lerpVectors(a.t0, a.t1, k); if (a.t >= 1) R3.anim = null;
     }
+    if (!R3.vis || document.hidden || $('#layout').hidden || host.hidden) return;
     controls.update(); renderer.render(scene, camera);
     $('#compass svg').style.transform = `rotate(${controls.getAzimuthalAngle() * 180 / Math.PI}deg)`;
     if (S.sec !== 'satelite' && S.sec !== 'compara') {
@@ -411,7 +417,7 @@ function veredictoDia(P, dia) {
   const ok = vals.filter(puedeQuemar).map(v => v.hr), Fmax = Math.max(...vals.map(v => v.F));
   if (!vals.length) return null;
   if (ok.length) { const w = []; for (const x of ok) { const l = w[w.length - 1]; if (l && x === l[1] + 1) l[1] = x; else w.push([x, x]); } w.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
-    return { ok: true, txt: `de ${hh(w[0][0])} a ${hh(w[0][1] + 1)}`, Fmax }; }
+    return { ok: true, txt: `de ${hh(w[0][0])} a ${hh(w[0][1] + 1)}`, a: w[0][0], b: w[0][1] + 1, Fmax }; }
   const n = f => vals.filter(f).length, r = [[n(v => v.WS >= 3), 'mucho viento'], [n(v => v.RH < 35), 'aire seco'], [n(v => v.F >= 12), 'índice alto']].sort((a, b) => b[0] - a[0]);
   return { ok: false, txt: r[0][1], Fmax };
 }
@@ -552,7 +558,7 @@ function panelQuemas() {
     <select class="select" id="selPueblo">${PUEBLOS.map((p, k) => `<option value="${k}" ${k === S.pueblo ? 'selected' : ''}>${p.n} · ${fmt(p.z)} m</option>`).join('')}</select>
     <div class="verdict"><div class="badge" style="background:${color}">${icon(ic)}</div><div><h2>${titulo}</h2><p>${sub}</p></div></div>
     <div class="stats">
-      <div class="stat"><small>${icon('i-llama')} Índice</small><b style="color:${cat.c}">${fmt(now.F)}</b><small>${cat.n}</small></div>
+      <div class="stat"><small>${icon('i-llama')} Peligro</small><b style="color:${cat.c}">${fmt(now.F)}</b><small>${cat.n}</small></div>
       <div class="stat"><small>${icon('i-viento')} Viento</small><b>${fmt(now.WS * 3.6)}<em>km/h</em></b></div>
       <div class="stat"><small>${icon('i-gota')} Humedad</small><b>${fmt(now.RH)}<em>%</em></b></div>
     </div>
@@ -563,10 +569,10 @@ function panelQuemas() {
     <p class="muted">Color = nivel de peligro. La marca indica que la quema es posible.</p>
     <div class="strip">${strip}</div>
     <div class="legend-inline" style="display:flex;gap:12px;margin-top:10px;font-size:12px;color:var(--muted);flex-wrap:wrap">${CAT.map(c => `<span style="display:flex;gap:5px;align-items:center"><i style="width:10px;height:10px;border-radius:3px;background:${c.c}"></i>${c.n}</span>`).join('')}</div>
-    <p class="note">Se puede quemar cuando el índice es menor a 12, el viento menor a 11 km/h y la humedad al menos 35 %.</p>
+    <p class="note">Se puede quemar cuando el peligro es bajo (índice menor a 12), el viento menor a 11 km/h y la humedad de al menos 35 %.</p>
   </div>
   <div class="card">
-    <h3>Índice de incendio, hora a hora</h3>
+    <h3>Peligro de incendio, hora a hora</h3>
     ${grafico({ series: [{ v: serie.map(p => p.F), c: '#C4552D' }], lo: 0, hi: Math.max(40, ...serie.map(p => p.F)), bandas: [[0, 12, '#6F9A5E'], [12, 22, '#D9A441'], [22, 32, '#E07B39'], [32, 100, '#B23A22']], unidad: 'Índice' })}
   </div>
   <div class="card">
@@ -625,7 +631,7 @@ function panelMontana() {
   prof += `<text x="${X(xmax)}" y="${H - 6}" text-anchor="end">${fmt(xmax, 1)} km en línea recta</text></svg>`;
   // mejor ventana
   const dias = [...new Set(D.times.map(t => t.slice(0, 10)))], mejores = dias.map(d => {
-    let best = null; D.times.forEach((t, h) => { const p = parseT(t); if (p.date === d && p.h >= 2 && p.h <= 10) { const v = serieTop[h], sc = v.SC - 2 * v.WS; if (!best || sc > best.sc) best = { h, sc, v }; } }); return best; }).filter(Boolean);
+    let best = null; D.times.forEach((t, h) => { const p = parseT(t); if (p.date === d && enVentana(r, p.h)) { const v = serieTop[h], sc = v.SC - 2 * v.WS; if (!best || sc > best.sc) best = { h, sc, v }; } }); return best; }).filter(Boolean);
   const top1 = mejores.slice().sort((a, b) => b.sc - a.sc)[0];
   return `
   <div class="card">
@@ -647,7 +653,7 @@ function panelMontana() {
     ${mejores.map(m => `<tr data-h="${m.h}"><td>${fdia(parseT(D.times[m.h]).date)}</td><td class="n">${hh(parseT(D.times[m.h]).h)}</td><td class="n">${fmt(m.v.SC, 1)}°</td><td class="n">${fmt(m.v.WS * 3.6)} km/h</td></tr>`).join('')}
     </tbody></table>
     ${grafico({ series: [{ v: serieTop.map(p => p.SC), c: '#3F7EA6' }, { v: serieTop.map(p => p.T), c: '#C4552D', w: 1.4, dash: true }], lo: Math.floor(Math.min(...serieTop.map(p => p.SC)) - 1), hi: Math.ceil(Math.max(...serieTop.map(p => p.T)) + 1), cero: true, unidad: '°C' })}
-    <p class="note">Línea azul: sensación térmica. Línea punteada: temperatura del aire. Se buscan horas entre las 02:00 y las 10:00, cuando se suele hacer cumbre.</p>
+    <p class="note">Línea azul: sensación térmica. Línea punteada: temperatura del aire. Se buscan horas entre las ${hh(r.v[0])} y las ${hh(r.v[1])}, el horario habitual de esta ruta.</p>
   </div>`;
 }
 
@@ -900,15 +906,173 @@ function tiempo() {
   $('#ticks').innerHTML = D.times.map((t, i) => parseT(t).h === 0 ? `<span style="left:${i / (D.n - 1) * 100}%">${fdia(t.slice(0, 10))}</span>` : '').join('');
 }
 
+/* ───────── Escuchar (lectura en voz alta) ───────── */
+const VOZ = 'speechSynthesis' in window;
+let hablandoBtn = null;
+const paraVoz = t => t.replace(/−/g, 'menos ').replace(/(\d),(\d)/g, '$1 coma $2').replace(/°C/g, ' grados').replace(/km\/h/g, ' kilómetros por hora')
+  .replace(/ %/g, ' por ciento').replace(/(\d)\s?m\b/g, '$1 metros').replace(/·/g, ',');
+function hablar(texto, btn) {
+  if (!VOZ) return;
+  const misma = hablandoBtn === btn;
+  speechSynthesis.cancel();
+  if (hablandoBtn) { hablandoBtn.classList.remove('hablando'); hablandoBtn.lastChild.textContent = 'Escuchar'; hablandoBtn = null; }
+  if (misma) return;
+  const u = new SpeechSynthesisUtterance(paraVoz(texto)), voces = speechSynthesis.getVoices();
+  u.lang = 'es-PE'; u.rate = 0.95;
+  u.voice = voces.find(v => /es[-_](PE|419|MX|US|CO|AR|CL)/i.test(v.lang)) || voces.find(v => /^es/i.test(v.lang)) || null;
+  u.onend = u.onerror = () => { if (hablandoBtn === btn) { btn.classList.remove('hablando'); btn.lastChild.textContent = 'Escuchar'; hablandoBtn = null; } };
+  btn.classList.add('hablando'); btn.lastChild.textContent = 'Detener'; hablandoBtn = btn;
+  speechSynthesis.speak(u);
+}
+const btnVoz = (txt, cls = '') => VOZ ? `<button type="button" class="${cls}" data-oir="${encodeURIComponent(txt)}">${icon('i-voz')}<span>Escuchar</span></button>` : '';
+
+/* ───────── Horas y días en palabras ───────── */
+function horaDicha(h) {
+  h = ((h % 24) + 24) % 24;
+  if (h === 0) return '12 de la noche';
+  if (h < 12) return `${h} de la mañana`;
+  if (h === 12) return '12 del mediodía';
+  if (h < 19) return `${h - 12} de la tarde`;
+  return `${h - 12} de la noche`;
+}
+function fechasPronostico() { return [...new Set(D.times.map(t => t.slice(0, 10)))].filter(d => D.times.filter(t => t.startsWith(d)).length >= 12).slice(0, 3); }
+function nombreDia(i, d) { return S.fuente === 'vivo' ? ['Hoy', 'Mañana', 'Pasado mañana'][i] : fdia(d); }
+function horaDelDia(d, h) {
+  let best = -1, bd = 99; D.times.forEach((t, k) => { if (t.startsWith(d)) { const x = Math.abs(parseT(t).h - h); if (x < bd) { bd = x; best = k; } } });
+  return best;
+}
+
+/* ───────── Inicio: respuestas directas ───────── */
+function respQuemar(P, dias, di) {
+  const d = dias[di], v = veredictoDia(P, d);
+  if (!v) return null;
+  const hs = D.times.map((t, h) => [t, h]).filter(([t]) => t.startsWith(d) && parseT(t).h >= 6 && parseT(t).h <= 18).map(([, h]) => h);
+  const serie = hs.map(h => ({ h, hr: parseT(D.times[h]).h, ...punto(h, P.lat, P.lon, P.z) }));
+  const max = serie.reduce((m, x) => x.F > m.F ? x : m, serie[0]), cMax = catOf(max.F);
+  let titulo, det, sem, ic;
+  if (v.ok) { titulo = 'Sí, con cuidado'; det = `Mejor horario: de ${horaDicha(v.a)} a ${horaDicha(v.b)}.`; sem = '#5E7D4F'; ic = 'i-check'; }
+  else {
+    const otro = dias.slice(di + 1).map(x => [x, veredictoDia(P, x)]).find(([, x]) => x && x.ok);
+    titulo = 'Mejor no quemar'; sem = '#C4552D'; ic = 'i-x';
+    det = `Durante el día hay ${v.txt}.` + (otro ? ` Podrías ${S.fuente === 'vivo' ? nombreDia(dias.indexOf(otro[0]), otro[0]).toLowerCase() : 'el ' + fdia(otro[0])}, de ${horaDicha(otro[1].a)} a ${horaDicha(otro[1].b)}.` : ' No hay un horario seguro en los próximos días.');
+  }
+  const sub = `Peligro de incendio más alto: ${cMax.n.toLowerCase()}, a las ${horaDicha(max.hr)}.`;
+  const barra = serie.map(x => `<i title="${hh(x.hr)} · peligro ${catOf(x.F).n.toLowerCase()}" style="background:${catOf(x.F).c}">${puedeQuemar(x) ? icon('i-check') : ''}</i>`).join('');
+  return { sem, ic, titulo, det, sub, barra, voz: `¿Puedo quemar en ${P.n}? ${titulo}. ${det} ${sub}`, h: max.h };
+}
+function respHelada(P, dias, di) {
+  const d = dias[di], hs = D.times.map((t, h) => nocheDe(t) === d ? h : -1).filter(h => h >= 0);
+  if (hs.length < 6) return { sem: '#B8AC98', ic: 'i-copo', titulo: 'Sin datos', det: 'El pronóstico no llega hasta esa noche.', sub: '', voz: 'No hay datos para esa noche.', h: hs[0] ?? 0 };
+  let m = 99, hm = hs[0]; for (const h of hs) { const t = punto(h, P.lat, P.lon, P.z).T; if (t < m) { m = t; hm = h; } }
+  const lv = nivelOf(m);
+  const titulo = m < -3 ? 'Sí, helada fuerte' : m < 0 ? 'Sí, va a helar' : m < 3 ? 'No, pero hará frío' : 'No va a helar';
+  const sem = m < -3 ? '#2F5E86' : m < 0 ? '#3F7EA6' : m < 3 ? '#7FA8C4' : '#5E7D4F';
+  const det = `Mínima de ${fmt(m, 1)} °C hacia las ${horaDicha(parseT(D.times[hm]).h)}.`;
+  const consejo = { 'Helada fuerte': 'Cubre los cultivos antes de que oscurezca y guarda a los animales tiernos.', 'Helada': 'Cubre almácigos y plantas pequeñas; riega ligeramente por la tarde.', 'Noche fría': 'Abrígate si sales temprano; en las partes altas sí puede helar.', 'Sin helada': 'Noche tranquila para los cultivos del pueblo.' }[lv.n];
+  let frio = null; for (const Q of PUEBLOS) { let mm = 99; for (const h of hs) mm = Math.min(mm, punto(h, Q.lat, Q.lon, Q.z).T); if (!frio || mm < frio.m) frio = { n: Q.n, m: mm }; }
+  const sub = consejo + (frio.n !== P.n ? ` El pueblo más frío será ${frio.n} (${fmt(frio.m, 1)} °C).` : '');
+  return { sem, ic: 'i-copo', titulo, det, sub, voz: `¿Va a helar en ${P.n}? ${titulo}. ${det} ${sub}`, h: hm };
+}
+function respMontana(dias, di) {
+  const r = RUTAS[S.ruta], top = r.pts[r.pts.length - 1], d = dias[di];
+  const hs = D.times.map((t, h) => [t, h]).filter(([t]) => t.startsWith(d) && enVentana(r, parseT(t).h)).map(([, h]) => h);
+  if (!hs.length) return { sem: '#B8AC98', ic: 'i-monte', titulo: 'Sin datos', det: 'El pronóstico no cubre esas horas.', sub: '', voz: 'No hay datos.', h: 0 };
+  const best = hs.map(h => ({ h, ...punto(h, top.lat, top.lon, top.z, true) })).reduce((b, x) => (x.SC - 2 * x.WS) > (b.SC - 2 * b.WS) ? x : b);
+  const e = estadoRuta(best), hora = horaDicha(parseT(D.times[best.h]).h);
+  const titulo = e[0] === 'Buenas condiciones' ? `Sí, mejor a las ${hora}` : e[0] === 'Exigente' ? 'Con cuidado: frío y viento' : 'Mejor no subir';
+  const sem = e[0] === 'Buenas condiciones' ? '#5E7D4F' : e[0] === 'Exigente' ? '#D9A441' : '#C4552D';
+  const det = `En ${top.n} (${fmt(top.z)} m) se sentirán ${fmt(best.SC)} °C, con viento de ${fmt(best.WS * 3.6)} km/h.`;
+  const sub = e[0] === 'Buenas condiciones' ? (r.v[0] < 5 ? 'Sal de madrugada y consulta siempre a tu guía.' : 'Lleva abrigo y agua; el clima cambia rápido en altura.') : e[0] === 'Exigente' ? `La mejor hora es a las ${hora}, pero ve bien abrigado y con guía.` : 'Viento o frío extremos incluso en la mejor hora. Consulta a la Casa de Guías.';
+  return { sem, ic: e[0] === 'Peligroso' ? 'i-x' : 'i-monte', titulo, det, sub, voz: `¿Puedo subir a ${r.n}? ${titulo}. ${det} ${sub}`, h: best.h };
+}
+function tarjeta(q, iq, r, extra, ir) {
+  return `<div class="card resp" style="--sem:${r.sem}" data-explica="${ir === 'quemas' ? 'veredicto' : ir === 'heladas' ? 'tabla-heladas' : 'rutas'}">
+    <div class="q">${icon(iq)}${q}</div>${extra || ''}
+    <div class="ans"><div class="luz">${icon(r.ic)}</div><h3>${r.titulo}</h3></div>
+    <p class="det">${r.det}</p>${r.barra ? `<div class="barra">${r.barra}</div><div class="eje"><span>6 am</span><span>12 m</span><span>6 pm</span></div>` : ''}
+    <p class="sub">${r.sub}</p>
+    <div class="acc">${btnVoz(r.voz)}<button type="button" class="ir" data-ir="${ir}" data-irh="${r.h}">Ver detalle${icon('i-flecha')}</button></div>
+  </div>`;
+}
+function seccionInicio() {
+  const P = PUEBLOS[S.pueblo], dias = fechasPronostico(); S.dia = clamp(S.dia, 0, dias.length - 1);
+  const d = dias[S.dia], hN = S.fuente === 'vivo' && S.dia === 0 ? S.h : horaDelDia(d, 14), ahora = punto(hN, P.lat, P.lon, P.z);
+  const delDia = D.times.map((t, h) => t.startsWith(d) ? punto(h, P.lat, P.lon, P.z) : null).filter(Boolean);
+  const tmin = Math.min(...delDia.map(p => p.T)), tmax = Math.max(...delDia.map(p => p.T));
+  const q = respQuemar(P, dias, S.dia), hl = respHelada(P, dias, S.dia), mt = respMontana(dias, S.dia);
+  const selRuta = `<select class="select" id="iniRuta">${RUTAS.map((x, k) => `<option value="${k}" ${k === S.ruta ? 'selected' : ''}>${x.n}</option>`).join('')}</select>`;
+  return `
+  <div class="ini-hero">
+    <div class="card ini-lugar">
+      <div class="kicker">${icon('i-pin')} Tu lugar</div>
+      <h2>¿Qué tiempo hará en <em>${P.n}</em>?</h2>
+      <div class="ini-fila">
+        <select class="select" id="iniPueblo">${PUEBLOS.map((p, k) => `<option value="${k}" ${k === S.pueblo ? 'selected' : ''}>${p.n} · ${fmt(p.z)} m</option>`).join('')}</select>
+        <button type="button" class="btn-geo" id="geo">${icon('i-ubic')}Usar mi ubicación</button>
+      </div>
+      <p class="geo-msg" id="geoMsg"></p>
+      <div class="dias-ini">${dias.map((x, i) => `<button type="button" data-dia="${i}" class="${i === S.dia ? 'on' : ''}">${nombreDia(i, x)}${S.fuente === 'vivo' ? `<small>${fdia(x)}</small>` : ''}</button>`).join('')}</div>
+    </div>
+    <div class="card ahora" data-explica="dias">
+      <div class="kicker">${icon('i-termo')} ${S.fuente === 'vivo' && S.dia === 0 ? 'Ahora' : nombreDia(S.dia, d) + ', a las ' + horaDicha(parseT(D.times[hN]).h)}</div>
+      <div class="t">${fmt(ahora.T)}<small> °C</small></div>
+      <div class="mm"><span>Mínima <b>${fmt(tmin)} °C</b></span><span>Máxima <b>${fmt(tmax)} °C</b></span></div>
+      <div class="mm"><span>${icon('i-viento').replace('<svg', '<svg style="width:15px;height:15px;display:inline;vertical-align:-3px"')} Viento <b>${fmt(ahora.WS * 3.6)} km/h</b></span><span>Humedad <b>${fmt(ahora.RH)} %</b></span></div>
+    </div>
+  </div>
+  <div class="ini-cards">
+    ${q ? tarjeta('¿Puedo quemar?', 'i-llama', q, '', 'quemas') : ''}
+    ${tarjeta(S.dia === 0 && S.fuente === 'vivo' ? '¿Va a helar esta noche?' : '¿Va a helar esa noche?', 'i-copo', hl, '', 'heladas')}
+    ${tarjeta('¿Puedo subir a la montaña?', 'i-monte', mt, selRuta, 'montana')}
+  </div>
+  <div class="ini-mas">
+    <button type="button" data-ir="quemas">${icon('i-globo')}<span><b>Ver el mapa 3D</b><small>Áncash en relieve, hora por hora</small></span></button>
+    <button type="button" data-ir="informe">${icon('i-doc')}<span><b>Informe de ${P.n}</b><small>Para imprimir o compartir en PDF</small></span></button>
+    <button type="button" id="iniChat">${icon('i-chat')}<span><b>Pregúntale a Wayra</b><small>Te explica todo en palabras sencillas</small></span></button>
+  </div>
+  <p class="ini-nota">${S.fuente === 'vivo' ? 'Pronóstico de hoy, actualizado con el modelo global GFS y afinado con IA a 3 km.' : 'Estás viendo la demostración de julio de 2024. Elige "En vivo" arriba para el pronóstico de hoy.'} Wayra es una orientación: ante emergencias, sigue a SENAMHI e INDECI.</p>`;
+}
+function eventosInicio() {
+  const sec = $('#inicioSec');
+  sec.addEventListener('click', e => {
+    const oir = e.target.closest('[data-oir]'); if (oir) { hablar(decodeURIComponent(oir.dataset.oir), oir); return; }
+    const di = e.target.closest('[data-dia]'); if (di) { S.dia = +di.dataset.dia; speechSynthesis?.cancel?.(); render(); return; }
+    const ir = e.target.closest('[data-ir]');
+    if (ir) { S.sec = ir.dataset.ir; if (SECCION[S.sec]) S.capa = SECCION[S.sec].capa; if (ir.dataset.irh != null) S.h = +ir.dataset.irh; else { const ds = fechasPronostico(); S.h = Math.max(0, horaDelDia(ds[S.dia], 14)); } render(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (e.target.closest('#iniChat')) { abrirChat(); return; }
+    if (e.target.closest('#geo')) {
+      const m = $('#geoMsg');
+      if (!navigator.geolocation) { m.textContent = 'Tu navegador no permite ubicar.'; return; }
+      m.textContent = 'Buscando tu ubicación…';
+      navigator.geolocation.getCurrentPosition(pos => {
+        const { latitude: la, longitude: lo } = pos.coords;
+        let k = 0, bd = 1e9; PUEBLOS.forEach((p, i) => { const dd = Math.hypot(p.lat - la, (p.lon - lo) * Math.cos(la * Math.PI / 180)); if (dd < bd) { bd = dd; k = i; } });
+        const km = bd * 111;
+        if (km > 60) { $('#geoMsg').textContent = `Estás a unos ${fmt(km)} km del pueblo más cercano de Wayra. Elige uno de la lista.`; return; }
+        S.pueblo = k; guardarPref(); render(); $('#geoMsg').textContent = `Te ubicamos cerca de ${PUEBLOS[k].n} (a ${fmt(km)} km).`;
+      }, () => { $('#geoMsg').textContent = 'No se pudo obtener tu ubicación. Elige tu pueblo de la lista.'; }, { timeout: 10000, maximumAge: 600000 });
+    }
+  });
+  sec.addEventListener('change', e => {
+    if (e.target.id === 'iniPueblo') { S.pueblo = +e.target.value; guardarPref(); render(); }
+    if (e.target.id === 'iniRuta') { S.ruta = +e.target.value; guardarPref(); render(); }
+  });
+}
+function barraDias() {
+  const dias = fechasPronostico(), dActual = D.times[S.h].slice(0, 10);
+  $('#diasBar').innerHTML = dias.map((x, i) => `<button type="button" data-d="${x}" class="${x === dActual ? 'on' : ''}">${nombreDia(i, x)}</button>`).join('');
+}
+
 /* ───────── Render general ───────── */
 let ultimaSec = null, ultimaRuta = null;
 function render() {
-  const sec = S.sec, como = sec === 'como', inf = sec === 'informe';
-  $('#layout').hidden = como || inf; $('#como').hidden = !como; $('#informeSec').hidden = !inf;
+  const sec = S.sec, como = sec === 'como', inf = sec === 'informe', ini = sec === 'inicio';
+  $('#layout').hidden = como || inf || ini; $('#como').hidden = !como; $('#informeSec').hidden = !inf; $('#inicioSec').hidden = !ini;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.s === sec));
   if (!$('#chat').hidden) sugerencias();
   if (como) { $('#como').innerHTML = seccionComo(); return; }
   if (inf) { mostrarInforme(); return; }
+  if (ini) { if (VOZ) speechSynthesis.cancel(); $('#inicioSec').innerHTML = seccionInicio(); return; }
   const info = SECCION[sec];
   $('#stageTitle').textContent = info.t; $('#stageSub').textContent = info.s;
   document.querySelectorAll('#capas button').forEach(b => b.classList.toggle('on', b.dataset.c === S.capa));
@@ -922,7 +1086,7 @@ function render() {
     if (sec !== 'montana' && ultimaSec === 'montana' && R3) volarA(R3.home.tgt.clone(), R3.home.cam.clone().sub(R3.home.tgt));
     ultimaSec = sec; ultimaRuta = S.ruta;
   }
-  etiquetas(); leyenda(); tiempo();
+  etiquetas(); leyenda(); tiempo(); barraDias();
   $('#below').innerHTML = { quemas: debajoQuemas, heladas: debajoHeladas, montana: debajoMontana, satelite: debajoSatelite, compara: debajoCompara }[sec]();
   $('#side').innerHTML = { quemas: panelQuemas, heladas: panelHeladas, montana: panelMontana, satelite: panelSatelite, compara: panelCompara }[sec]()
     + (sec === 'compara' ? '' : resumenDias()) + (sec === 'quemas' || sec === 'heladas' ? emergencias() : '');
@@ -937,8 +1101,21 @@ function pctRegion() {
 }
 function contexto() {
   if (!D) return { seccion: S.sec };
+  if (['quemas', 'heladas', 'montana', 'satelite', 'compara'].includes(S.sec) && !contexto.dentro) {
+    const s0 = S.sec, base = {};
+    contexto.dentro = true;
+    try { for (const s of ['montana', 'heladas', 'quemas']) { S.sec = s; Object.assign(base, contexto()); } S.sec = s0; Object.assign(base, contexto()); }
+    finally { S.sec = s0; contexto.dentro = false; }
+    return { ...base, seccion: s0 };
+  }
   const t = parseT(D.times[S.h]), c = { seccion: S.sec, fecha: fdia(t.date), hora: hh(t.h), capa: (CAPAS[S.capa] || {}).t }, P = PUEBLOS[S.pueblo], pr = pctRegion();
   if (S.sec === 'como') return { seccion: 'como' };
+  if (S.sec === 'inicio') {
+    const c0 = {}, h0 = S.h, ds = fechasPronostico(); S.h = S.fuente === 'vivo' && S.dia === 0 ? S.h : Math.max(0, horaDelDia(ds[S.dia], 14));
+    contexto.dentro = true;
+    try { for (const s of ['montana', 'heladas', 'quemas']) { S.sec = s; Object.assign(c0, contexto()); } } finally { S.sec = 'inicio'; S.h = h0; contexto.dentro = false; }
+    return { ...c0, seccion: 'inicio' };
+  }
   if (S.sec === 'informe') return { seccion: 'informe', lugar: P.n };
   if (S.sec === 'quemas' || S.sec === 'satelite') {
     const p = punto(S.h, P.lat, P.lon, P.z), v = veredictoDia(P, t.date) || { ok: false, txt: '', Fmax: p.F };
@@ -955,7 +1132,7 @@ function contexto() {
     Object.assign(c, { fecha: fdia(key), lugar: P.n, minima: yo.m, nivel: nivelOf(yo.m).n, hora_minima: hh(parseT(D.times[yo.hm]).h), mas_frio: frio.Q.n, minima_mas_frio: frio.m, pct_helada: pr.hel });
   } else if (S.sec === 'montana') {
     const r = RUTAS[S.ruta], top = r.pts[r.pts.length - 1], p = punto(S.h, top.lat, top.lon, top.z, true);
-    let best = null; D.times.forEach((x, h) => { const q = parseT(x); if (q.h >= 2 && q.h <= 10) { const v = punto(h, top.lat, top.lon, top.z, true), sc = v.SC - 2 * v.WS; if (!best || sc > best.sc) best = { h, sc }; } });
+    let best = null; D.times.forEach((x, h) => { const q = parseT(x); if (enVentana(r, q.h)) { const v = punto(h, top.lat, top.lon, top.z, true), sc = v.SC - 2 * v.WS; if (!best || sc > best.sc) best = { h, sc }; } });
     Object.assign(c, { ruta: r.n, punto_alto: top.n, altura: top.z, sensacion: p.SC, temperatura: p.T, viento_kmh: p.WS * 3.6, estado: estadoRuta(p)[0],
       mejor_ventana: best ? `${fdia(parseT(D.times[best.h]).date)} a las ${hh(parseT(D.times[best.h]).h)}` : '' });
   } else if (S.sec === 'compara') {
@@ -973,6 +1150,7 @@ const SUGERENCIAS = {
   montana: ['Explícame esta ruta', '¿Qué es la sensación térmica?', '¿Cuál es la mejor hora para subir?'],
   satelite: ['Explícame esta vista', '¿Qué significa el índice de incendio?', '¿Por qué el GFS es diferente?'],
   compara: ['Explícame la comparación', '¿Por qué el GFS es diferente?', '¿Cómo funciona la IA de Wayra?'],
+  inicio: ['¿Puedo quemar hoy?', '¿Va a helar esta noche?', '¿Cuándo subir a la montaña?', '¿Qué es el peligro de incendio?'],
   informe: ['¿Cómo leo este informe?', '¿Qué significa el índice de incendio?', '¿Por qué hiela más en las alturas?'],
   como: ['¿Cómo funciona Wayra?', '¿Qué es el GFS?', '¿Qué es una red U-Net?'],
 };
@@ -989,8 +1167,7 @@ async function estadoIA() {
     const e = await (await fetch('/api/asistente/estado')).json();
     const algo = e.some(p => p.configurado);
     $('#iaEstado').innerHTML = e.map(p => `<span title="${p.modelo}"><i class="${p.configurado ? (p.disponible ? 'ok' : 'pausa') : ''}"></i>${p.nombre}${p.configurado ? (p.disponible ? '' : ' · en pausa') : ' · sin clave'}</span>`).join('')
-      + `<span><i class="ok"></i>Reglas${algo ? ' · respaldo final' : ' · activo'}</span>`
-      + (window.WAYRA_ESTATICO ? '<span title="Grok y Gemini necesitan el servidor para guardar las claves de forma segura">Versión web · Grok y Gemini en la versión con servidor</span>' : '');
+      + `<span><i class="ok"></i>Reglas${algo ? ' · respaldo final' : ' · activo'}</span>`;
   } catch { $('#iaEstado').innerHTML = ''; }
 }
 const EXPLICA = {
@@ -1044,7 +1221,7 @@ async function preguntar(q, elemento) {
   try {
     const r = await fetch('/api/asistente', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pregunta: q, contexto: { ...contexto(), ...(elemento ? { elemento } : {}) } }) });
     const j = await r.json(); esp.remove(); const d = msg(j.respuesta, 'bot' + (j.bloqueado ? ' bloq' : ''));
-    d.insertAdjacentHTML('beforeend', `<div class="autor">${autoria(j)}</div>`); $('#msgs').scrollTop = 1e6; estadoIA();
+    d.insertAdjacentHTML('beforeend', `<div class="autor">${autoria(j)}</div>` + btnVoz(j.respuesta, 'oir')); $('#msgs').scrollTop = 1e6; estadoIA();
   } catch { esp.remove(); msg('No pude responder ahora. Revisa tu conexión e intenta otra vez.', 'bot bloq'); }
 }
 function abrirChat() {
@@ -1058,12 +1235,14 @@ function abrirChat() {
 
 /* ───────── Recorrido guiado ───────── */
 const PASOS = [
-  { sec: 'quemas', sel: '.brand', t: 'Bienvenido a Wayra', x: 'Wayra toma el pronóstico mundial y lo afina con inteligencia artificial a 3 km, para ver cada valle y cada ladera de Áncash. Te muestro cómo usarlo en un minuto.' },
-  { sec: 'quemas', sel: '#tabs', t: 'Seis secciones', x: 'Quemas, Heladas y Montaña responden preguntas del día a día. Satélite 3D e IA vs GFS muestran el detalle. Cómo funciona explica el sistema.' },
+  { sec: 'inicio', sel: '.brand', t: 'Bienvenido a Wayra', x: 'Wayra toma el pronóstico mundial y lo afina con inteligencia artificial a 3 km, para ver cada valle y cada ladera de Áncash. Te muestro cómo usarlo en un minuto.' },
+  { sec: 'inicio', sel: '.ini-lugar', t: 'Elige tu pueblo', x: 'Elige tu pueblo o usa tu ubicación; Wayra lo recuerda para la próxima vez. Luego elige el día: hoy, mañana o pasado.' },
+  { sec: 'inicio', sel: '.ini-cards', t: 'Respuestas directas', x: 'Tres preguntas con respuesta clara y un color de semáforo: verde sí, amarillo con cuidado, rojo no. Toca Escuchar para oírla, o Ver detalle para el mapa.' },
+  { sec: 'quemas', sel: '#tabs', t: 'Para ver más', x: 'Quemas, Heladas y Montaña tienen el detalle con mapa 3D. Satélite 3D e IA vs GFS muestran el relieve real. Informes arma un PDF y Cómo funciona explica el sistema.' },
   { sec: 'quemas', sel: '.source', t: 'Demo o en vivo', x: 'La demo usa julio de 2024. En vivo descarga el pronóstico de hoy y lo procesa con la IA. Elige también la fecha de inicio.' },
   { sec: 'quemas', sel: '#view', t: 'Áncash en 3D', x: 'Una maqueta del relieve real. Arrastra para girar y usa la rueda para acercar. Pasa el mouse por encima para ver el pronóstico de cualquier punto.' },
   { sec: 'quemas', sel: '#capas', t: 'Capas del mapa', x: 'Cambia lo que pintan los colores: peligro de incendio, heladas, temperatura, humedad o viento. La leyenda de abajo explica cada color.' },
-  { sec: 'quemas', sel: '.timebar', t: 'Muévete en el tiempo', x: 'Desliza para elegir cualquier hora de los próximos 3 días, o presiona reproducir para ver cómo cambia el día.' },
+  { sec: 'quemas', sel: '.timebar', t: 'Muévete en el tiempo', x: 'Elige el día con los botones, desliza para cualquier hora o presiona reproducir para ver cómo cambia el día.' },
   { sec: 'quemas', sel: '#side .card', t: '¿Puedo quemar?', x: 'Elige tu pueblo y Wayra te dice si es seguro quemar y en qué horario, según el viento, la humedad y el índice de incendio.' },
   { sec: 'quemas', sel: '.strip', t: 'Las horas de día', x: 'Cada cuadro es una hora. Verde es peligro bajo, rojo es extremo. La marca de visto indica que se puede quemar con cuidado.' },
   { sec: 'quemas', sel: '.kpi4', t: 'Áncash de un vistazo', x: 'El resumen de toda la región para la hora elegida: cuánto territorio está en peligro, el rango de temperatura y el viento más fuerte.' },
@@ -1137,17 +1316,23 @@ function eventos() {
   });
   $('#fuente').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.v === S.fuente) return; S.fuente = b.dataset.v; marcarFuente(); cargar(); });
   $('#dia').addEventListener('change', e => { S.inicio = e.target.value; cargar(); });
+  eventosInicio();
+  $('#diasBar').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b) return; const k = horaDelDia(b.dataset.d, parseT(D.times[S.h]).h); if (k >= 0) { S.h = k; render(); } });
   const clic = e => {
     const lg = e.target.closest('[data-lugar]'); if (lg) { volarDeck(LUGARES[+lg.dataset.lugar].v); return; }
     const t = e.target.closest('[data-h],[data-pueblo],[data-ruta]'); if (!t) return;
     if (t.dataset.vuela != null) { const P = PUEBLOS[+t.dataset.vuela]; volarDeck({ longitude: P.lon, latitude: P.lat - 0.04, zoom: 11.6, pitch: 60, bearing: 20 }); }
     if (t.dataset.h != null) S.h = +t.dataset.h; if (t.dataset.pueblo != null) S.pueblo = +t.dataset.pueblo; if (t.dataset.ruta != null) S.ruta = +t.dataset.ruta;
+    if (t.dataset.pueblo != null || t.dataset.ruta != null) guardarPref();
     render();
   };
   $('#side').addEventListener('click', clic); $('#below').addEventListener('click', clic);
   $('#fab').addEventListener('click', abrirChat);
   $('#chatX').addEventListener('click', () => { $('#chat').hidden = true; $('#fab').hidden = false; document.body.classList.remove('chat-on'); });
-  $('#msgs').addEventListener('click', e => { const b = e.target.closest('[data-preg]'); if (b) preguntar(b.dataset.preg, b.dataset.el); });
+  $('#msgs').addEventListener('click', e => {
+    const o = e.target.closest('[data-oir]'); if (o) { hablar(decodeURIComponent(o.dataset.oir), o); return; }
+    const b = e.target.closest('[data-preg]'); if (b) preguntar(b.dataset.preg, b.dataset.el);
+  });
   document.addEventListener('click', e => {
     if ($('#chat').hidden || TI >= 0 || e.target.closest('#chat')) return;
     const el = e.target.closest('[data-explica]'); if (el) proponer(el.dataset.explica, el);
@@ -1158,7 +1343,7 @@ function eventos() {
   $('#tourCard').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; if (b.dataset.t === 'x') cerrarTour(); else pasoTour(TI + +b.dataset.t); });
   addEventListener('scroll', ubicarTour, { passive: true }); addEventListener('resize', ubicarTour);
   addEventListener('keydown', e => { if (TI < 0) return; if (e.key === 'Escape') cerrarTour(); if (e.key === 'ArrowRight') pasoTour(TI + 1); if (e.key === 'ArrowLeft') pasoTour(TI - 1); });
-  $('#side').addEventListener('change', e => { if (e.target.id === 'selPueblo') { S.pueblo = +e.target.value; render(); } });
+  $('#side').addEventListener('change', e => { if (e.target.id === 'selPueblo') { S.pueblo = +e.target.value; guardarPref(); render(); } });
 }
 
 (async function main() {

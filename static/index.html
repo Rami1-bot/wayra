@@ -35,7 +35,8 @@
 <div class="band" aria-hidden="true"></div>
 
 <nav class="tabs" id="tabs">
-  <button data-s="quemas" class="on"><svg><use href="#i-llama"/></svg>Quemas</button>
+  <button data-s="inicio" class="on"><svg><use href="#i-casa"/></svg>Inicio</button>
+  <button data-s="quemas"><svg><use href="#i-llama"/></svg>Quemas</button>
   <button data-s="heladas"><svg><use href="#i-copo"/></svg>Heladas</button>
   <button data-s="montana"><svg><use href="#i-monte"/></svg>Montaña</button>
   <button data-s="satelite"><svg><use href="#i-globo"/></svg>Satélite 3D</button>
@@ -46,7 +47,9 @@
 
 <div id="aviso" class="aviso" hidden></div>
 
-<main class="layout" id="layout">
+<section class="inicio" id="inicioSec" hidden></section>
+
+<main class="layout" id="layout" hidden>
   <div class="main-col">
   <section class="stage card" id="stage">
     <div class="stage-head">
@@ -78,6 +81,7 @@
       <div class="loading" id="loading"><div class="spin"></div><span>Calculando el pronóstico…</span></div>
     </div>
     <div class="timebar">
+      <div class="seg small dias" id="diasBar"></div>
       <button class="play" id="play" aria-label="Reproducir"><svg><use href="#i-play"/></svg></button>
       <div class="slider">
         <input type="range" id="hora" min="0" max="71" value="14">
@@ -130,6 +134,10 @@
     <symbol id="i-ruta" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h7.5a3 3 0 0 0 0-6h-7a3 3 0 0 1 0-6H16"/></g></symbol>
     <symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M6 3.5h8.5L18.5 7.5v13H6Z"/><path d="M14 3.5v4.5h4.5M9 12h6.5M9 15h6.5M9 18h4" stroke-linecap="round"/></g></symbol>
     <symbol id="i-imprimir" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 9V4h10v5M7 17H4.5v-7.5h15V17H17"/><path d="M7 14h10v6.5H7Z"/></g></symbol>
+    <symbol id="i-casa" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5.5v-5.5h-5V20H4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-voz" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></g></symbol>
+    <symbol id="i-ubic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3.5M12 18v3.5M2.5 12H6M18 12h3.5"/><circle cx="12" cy="12" r="7.2"/></g></symbol>
+    <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-alerta" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 4 21 19.5H3Z"/><path d="M12 10v4.5M12 17v.1" stroke-linecap="round"/></g></symbol>
   </defs>
 </svg>
